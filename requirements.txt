@@ -1,0 +1,14 @@
+torch
+torchvision
+transformers
+timm
+opencv-python
+pillow
+numpy
+scikit-learn
+matplotlib
+seaborn
+kagglehub
+fastapi
+uvicorn
+python-multipart

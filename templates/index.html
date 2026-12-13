@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VeriScan Forensics — Deepfake & Manipulation Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#24303a;--ink:#1c262e;--muted:#5d6a70;--line:#d8d2c4;--card:#f4f0e7;--accent:#0f766e;--mint:#5eead4;--sun:#f2a93b;--danger:#b23a2e;--success:#256d47;--warning:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--bg);padding:2rem 1rem 4rem}
+.shell{max-width:1040px;margin:auto}
+header{text-align:center;margin-bottom:1.75rem;color:var(--card);animation:rise .6s both}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:.6rem 0 .3rem}
+.brand-badge{color:var(--mint);font-weight:700;font-size:.8rem}
+.subtitle{color:#b9c6cc;margin:0 0 .8rem}
+.tech-pills{display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem}
+.pill{border:1px solid #475864;border-radius:99px;padding:.3rem .75rem;font-size:.75rem}
+.grid-layout{display:grid;grid-template-columns:1fr 1.25fr;gap:1.25rem;align-items:start}
+@media(max-width:820px){.grid-layout{grid-template-columns:1fr}}
+.panel{background:var(--card);border-radius:14px;padding:1.5rem;animation:rise .6s .1s both}
+.panel-title{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:1rem}
+/* Face scanner lens replaces the drag and drop box */
+.lens{position:relative;width:190px;height:190px;margin:.5rem auto 1rem;border-radius:50%;background:var(--bg);color:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .25s,width .3s,height .3s}
+.lens::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:4px solid transparent;border-top-color:var(--mint);border-bottom-color:var(--sun);animation:spin 4s linear infinite}
+.lens:hover,.lens.dragover{transform:scale(1.05)}
+.dropzone-icon{font-size:2.6rem}
+.lens span{font-size:.8rem;color:#b9c6cc}
+.lens.compact{width:64px;height:64px}
+.lens.compact p,.lens.compact span{display:none}
+.lens.compact .dropzone-icon{font-size:1.4rem}
+#previewWrapper{display:none;text-align:center;animation:rise .4s both}
+#previewContainer{position:relative;overflow:hidden;border-radius:10px}
+#previewContainer img,#previewContainer video,#camBox video{max-width:100%;max-height:230px;border-radius:10px}
+.file-meta{display:flex;justify-content:space-between;gap:1rem;font-size:.8rem;color:var(--muted);word-break:break-all;margin-top:.4rem}
+#camBox{text-align:center}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.btn-primary{width:100%;margin-top:1rem;padding:.9rem;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;transition:transform .2s}
+.btn-primary:not(:disabled):hover{transform:translateY(-2px)}
+.actions{display:flex;gap:.6rem;margin-top:.6rem}
+.ghost{flex:1;padding:.65rem;background:transparent;border:1px solid var(--accent);border-radius:8px;color:var(--accent)}
+#formMsg{color:var(--danger);font-size:.85rem;margin:.6rem 0 0}
+.scanner-bar{display:none;text-align:center;color:var(--accent);margin-top:.8rem;animation:blink 1s infinite alternate}
+.scanning #previewContainer::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--sun);animation:scan 1.4s ease-in-out infinite alternate}
+.empty-state{min-height:360px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border:1px dashed #b9b09c;border-radius:10px;padding:2rem;color:var(--muted)}
+.empty-state>div{animation:bob 2.5s ease-in-out infinite}
+.verdict-banner{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.75rem;padding:1.1rem;border-radius:10px;margin-bottom:1.2rem;background:#fff;border-left:6px solid;animation:rise .5s both}
+.fake{border-color:var(--danger)}.real{border-color:var(--success)}.warn{border-color:var(--warning)}
+.verdict-label{font-size:1.8rem;font-weight:800}
+.verdict-sub{font-size:.85rem;color:var(--muted)}
+.prob-row{margin-bottom:.8rem}
+.prob-header{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem}
+.bar-track{height:10px;background:#e3ded0;border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;transform-origin:left;animation:grow 1s both}
+.view-controls{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 .7rem}
+.tab-btns{display:flex;gap:.4rem}
+.tab-btn{border:0;border-radius:6px;padding:.4rem .7rem;font-size:.8rem;background:#e3ded0}
+.tab-btn.active{background:var(--bg);color:#fff}
+.curtain-box{position:relative;max-width:340px;aspect-ratio:1;margin:auto;border-radius:10px;overflow:hidden;background:#000}
+.curtain-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#heatmapOverlay{clip-path:inset(0 0 0 50%)}
+.slider-line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;pointer-events:none}
+.slider-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:99px;padding:.3rem .5rem;font-size:.7rem;pointer-events:none}
+.curtain-range{display:block;width:100%;max-width:340px;margin:.6rem auto 0;accent-color:var(--accent)}
+.side-by-side{display:none;grid-template-columns:1fr 1fr;gap:.7rem;font-size:.75rem}
+.side-by-side img{width:100%;border-radius:8px}
+.legend{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:.75rem;margin-top:.8rem}
+.gradient-bar{width:110px;height:8px;background:linear-gradient(90deg,#00f,#0ff,#0f0,#ff0,#f00)}
+.timeline-section{margin-top:1.2rem}
+.timeline-bars{display:flex;gap:6px;height:100px;padding:.5rem;background:#fff;border-radius:8px}
+.t-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.t-bar{width:100%;min-height:6px}
+.t-time{font-size:.68rem}
+.history{margin-top:1.25rem;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{text-align:left;padding:.55rem;border-bottom:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@keyframes rise{from{opacity:0;transform:translateY(20px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes scan{to{top:calc(100% - 3px)}}
+@keyframes blink{to{opacity:.4}}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="brand-badge">XAI FORENSICS</span>
+    <h1>Deepfake Media Identifier</h1>
+    <p class="subtitle">Swin-Tiny Vision Transformer • Face Boundary Extraction • Grad-CAM++</p>
+    <div class="tech-pills"><span class="pill">Image & MP4 Video</span><span class="pill">224×224 Face Crop</span><span class="pill">Grad-CAM++ Heatmap</span></div>
+  </header>
+  <div class="grid-layout">
+    <div class="panel">
+      <div class="panel-title"><span>1. Evidence input</span><span id="mediaBadge" style="color:var(--accent)">Ready</span></div>
+      <div class="lens" id="dropzone" tabindex="0" role="button">
+        <div class="dropzone-icon">📁</div>
+        <p style="margin:.4rem 0 .1rem"><strong>Tap to scan</strong></p><span>photo or video</span>
+        <input type="file" id="mediaFile" accept="image/*,video/*" hidden>
+      </div>
+      <button type="button" class="ghost" id="camBtn" style="display:block;width:100%">Use camera</button>
+      <div id="camBox" hidden><video id="camVideo" autoplay playsinline muted></video><button type="button" class="btn-primary" id="snapBtn">Take photo</button></div>
+      <div id="previewWrapper">
+        <div id="previewContainer"></div>
+        <div class="file-meta"><span id="fileName"></span><span id="fileSize"></span></div>
+      </div>
+      <button class="btn-primary" id="analyzeBtn">Run forensic scan</button>
+      <div class="actions"><button type="button" class="ghost" id="resetBtn">Clear</button><button type="button" class="ghost" id="reportBtn" disabled>Download report</button></div>
+      <p id="formMsg" role="alert"></p>
+      <div class="scanner-bar" id="scannerBar">Extracting face region & computing Grad-CAM++ gradients...</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span>2. Analysis report</span><a id="downloadHeatmap" href="#" download="gradcam_forensic.png" style="display:none;color:var(--accent);font-size:.8rem">Download heatmap ↓</a></div>
+      <div id="emptyState" class="empty-state">
+        <div style="font-size:2.6rem">🔍</div>
+        <strong>No media scanned yet</strong>
+        <p>Upload a portrait photo or video clip to inspect manipulation probabilities and Grad-CAM++ activation zones.</p>
+      </div>
+      <div id="reportArea" style="display:none"></div>
+    </div>
+  </div>
+  <div class="panel history"><div class="panel-title"><span>Scan history (this session)</span></div>
+    <table><thead><tr><th>File</th><th>Verdict</th><th>Fake</th><th>Real</th><th>Time</th></tr></thead><tbody id="historyBody"><tr><td colspan="5">No scans yet.</td></tr></tbody></table>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const dropzone = $("dropzone"), fileInput = $("mediaFile"), analyzeBtn = $("analyzeBtn"),
+      scannerBar = $("scannerBar"), reportArea = $("reportArea"), downloadLink = $("downloadHeatmap");
+
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+dropzone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropzone.classList.remove("dragover");
+  if (e.dataTransfer.files.length) {
+    fileInput.files = e.dataTransfer.files;
+    preview(fileInput.files[0]);
+  }
+});
+fileInput.addEventListener("change", () => { if (fileInput.files.length) preview(fileInput.files[0]); });
+
+let lastReport = null, scans = 0;
+const MAX_MB = 100;
+
+function reset() {
+  fileInput.value = "";
+  lastReport = null;
+  $("previewWrapper").style.display = "none";
+  dropzone.classList.remove("compact");
+  dropzone.title = "";
+  $("previewContainer").innerHTML = "";
+  $("mediaBadge").textContent = "Ready";
+  $("formMsg").textContent = "";
+  reportArea.style.display = "none";
+  reportArea.innerHTML = "";
+  downloadLink.style.display = "none";
+  $("emptyState").style.display = "flex";
+  $("reportBtn").disabled = true;
+}
+$("resetBtn").onclick = () => { stopCamera(); reset(); };
+
+let stream = null;
+function stopCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  $("camBox").hidden = true;
+  $("camBtn").textContent = "Use camera";
+}
+$("camBtn").onclick = async () => {
+  if (stream) return stopCamera();
+  reset();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+    $("camVideo").srcObject = stream;
+    $("camBox").hidden = false;
+    $("camBtn").textContent = "Close camera";
+  } catch {
+    $("formMsg").textContent = "Camera is not available. Allow camera access or choose a file.";
+  }
+};
+$("snapBtn").onclick = () => {
+  const video = $("camVideo");
+  if (!video.videoWidth) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  canvas.toBlob(blob => {
+    stopCamera();
+    preview(new File([blob], "camera.jpg", { type: "image/jpeg" }));
+  }, "image/jpeg", 0.95);
+};
+fileInput.addEventListener("click", e => { e.stopPropagation(); stopCamera(); });
+
+$("reportBtn").onclick = () => {
+  const { cropped_face, gradcam_heatmap, ...summary } = lastReport;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(summary, null, 2)], { type: "application/json" }));
+  link.download = "veriscan_report.json";
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+
+function addHistory(data) {
+  if (!scans++) $("historyBody").innerHTML = "";
+  const row = $("historyBody").insertRow(0);
+  [data.file, data.verdict, data.fake_probability + "%", data.real_probability + "%", new Date().toLocaleTimeString()]
+    .forEach(value => row.insertCell().textContent = value);
+}
+
+function preview(file) {
+  if (!/^(image|video)\//.test(file.type) || file.size > MAX_MB * 1024 * 1024) {
+    reset();
+    $("formMsg").textContent = `Choose an image or video under ${MAX_MB} MB.`;
+    return;
+  }
+  reset();
+  const chosen = new DataTransfer();
+  chosen.items.add(file);
+  fileInput.files = chosen.files;
+  const video = file.type.startsWith("video"), url = URL.createObjectURL(file);
+  $("previewWrapper").style.display = "block";
+  dropzone.classList.add("compact");
+  dropzone.title = "Change photo or video";
+  dropzone.setAttribute("aria-label", "Change photo or video");
+  $("fileName").textContent = file.name;
+  $("fileSize").textContent = (file.size / 1024).toFixed(1) + " KB";
+  $("mediaBadge").textContent = video ? "VIDEO" : "IMAGE";
+  $("previewContainer").innerHTML = video ? `<video src="${url}" controls muted></video>` : `<img src="${url}" alt="Preview">`;
+}
+
+function halted(message) {
+  $("emptyState").style.display = "none";
+  reportArea.style.display = "block";
+  downloadLink.style.display = "none";
+  reportArea.innerHTML = `<div class="verdict-banner fake"><div><div class="verdict-label" style="color:var(--danger)">Scan halted</div><div class="verdict-sub"></div></div></div>`;
+  reportArea.querySelector(".verdict-sub").textContent = message;
+}
+
+analyzeBtn.addEventListener("click", async () => {
+  if (!fileInput.files.length) return $("formMsg").textContent = "Select an image or video first.";
+  $("formMsg").textContent = "";
+  lastReport = null;
+  $("reportBtn").disabled = true;
+  $("resetBtn").disabled = true;
+  analyzeBtn.disabled = true;
+  scannerBar.style.display = "block";
+  document.body.classList.add("scanning");
+  const formData = new FormData();
+  formData.append("file", fileInput.files[0]);
+  try {
+    const res = await fetch("/analyze", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) return halted(data.detail);
+    render(data);
+    lastReport = { file: fileInput.files[0].name, scanned_at: new Date().toISOString(), ...data };
+    $("reportBtn").disabled = false;
+    addHistory(lastReport);
+  } catch (err) {
+    halted("Could not get a result from the server: " + err.message);
+  } finally {
+    analyzeBtn.disabled = false;
+    $("resetBtn").disabled = false;
+    scannerBar.style.display = "none";
+    document.body.classList.remove("scanning");
+  }
+});
+
+function render(data) {
+  const [cls, color, explanation] = data.verdict === "FAKE"
+    ? ["fake", "var(--danger)", "Strong synthetic blending or texture anomalies detected in highlighted facial zones."]
+    : data.verdict === "REAL"
+    ? ["real", "var(--success)", "Consistent natural skin texture and facial geometry detected across inspected regions."]
+    : ["warn", "var(--warning)", "Ambiguous confidence (< 70%). Heavy compression, lighting, or beauty filters may be present."];
+  const bar = (label, value, c) => `<div class="prob-row"><div class="prob-header"><span>${label}</span><strong>${value}%</strong></div><div class="bar-track"><div class="bar-fill" style="width:${value}%;background:${c}"></div></div></div>`;
+  const timeline = data.timeline ? `<div class="timeline-section">
+    <div class="prob-header"><strong>Frame-by-frame timeline</strong><span>${data.frames_analyzed} frames sampled</span></div>
+    <div class="timeline-bars">${data.timeline.map(f => `<div class="t-col" title="Time: ${f.timestamp_sec}s | Fake: ${f.fake_probability}%"><div class="t-bar" style="height:${Math.max(8, f.fake_probability) * .75}%;background:var(${f.fake_probability >= 50 ? "--danger" : "--success"})"></div><span class="t-time">${f.timestamp_sec}s</span></div>`).join("")}</div></div>` : "";
+
+  $("emptyState").style.display = "none";
+  reportArea.style.display = "block";
+  downloadLink.href = data.gradcam_heatmap;
+  downloadLink.style.display = "inline";
+  reportArea.innerHTML = `
+    <div class="verdict-banner ${cls}">
+      <div><div class="verdict-label" style="color:${color}">${data.verdict}</div><div class="verdict-sub">${explanation}</div></div>
+      <div><div class="verdict-sub">MEDIA TYPE</div><strong style="text-transform:uppercase">${data.media_type}</strong></div>
+    </div>
+    ${bar("Synthetic / manipulated (FAKE)", data.fake_probability, "var(--danger)")}
+    ${bar("Authentic (REAL)", data.real_probability, "var(--success)")}
+    <div class="view-controls">
+      <strong>Grad-CAM++ visual forensics</strong>
+      <div class="tab-btns">
+        <button class="tab-btn active" id="btnCurtain" onclick="switchView('curtain')">Overlay slider</button>
+        <button class="tab-btn" id="btnSplit" onclick="switchView('split')">Side-by-side</button>
+      </div>
+    </div>
+    <div id="curtainView">
+      <div class="curtain-box">
+        <img src="${data.cropped_face}" alt="Cropped face">
+        <img id="heatmapOverlay" src="${data.gradcam_heatmap}" alt="Grad-CAM++ heatmap">
+        <div class="slider-line" id="sliderLine"></div>
+        <div class="slider-handle" id="sliderHandle">◀ ▶</div>
+      </div>
+      <input type="range" min="0" max="100" value="50" class="curtain-range" aria-label="Compare face and heatmap" oninput="updateCurtain(this.value)">
+    </div>
+    <div id="splitView" class="side-by-side">
+      <div>Extracted face crop<img src="${data.cropped_face}" alt="Cropped face"></div>
+      <div>Grad-CAM++ heatmap<img src="${data.gradcam_heatmap}" alt="Grad-CAM++ heatmap"></div>
+    </div>
+    <div class="legend"><span>Low activation</span><div class="gradient-bar"></div><span>High anomaly focus</span></div>
+    ${timeline}`;
+}
+
+function updateCurtain(val) {
+  $("heatmapOverlay").style.clipPath = `inset(0 0 0 ${val}%)`;
+  $("sliderLine").style.left = $("sliderHandle").style.left = val + "%";
+}
+
+function switchView(mode) {
+  const split = mode === "split";
+  $("curtainView").style.display = split ? "none" : "block";
+  $("splitView").style.display = split ? "grid" : "none";
+  $("btnCurtain").classList.toggle("active", !split);
+  $("btnSplit").classList.toggle("active", split);
+}
+</script>
+</body>
+</html>
